@@ -24,8 +24,20 @@ sed "s/__APK_VERSION__/$APK_VERSION/" "$ROOT/infra/web/index.html" > "$WEB_DST/l
 
 # Version file the Android app reads to find updates.
 GRADLE_FILE="$ROOT/android/app/build.gradle.kts"
-APP_CODE="$(grep -oE 'versionCode[[:space:]]*=[[:space:]]*[0-9]+' "$GRADLE_FILE" | head -1 | grep -oE '[0-9]+$' || true)"
-APP_NAME="$(grep -oE 'versionName[[:space:]]*=[[:space:]]*"[^"]+"' "$GRADLE_FILE" | head -1 | sed -E 's/.*"([^"]+)"/\1/' || true)"
+APP_NAME="$(python3 - "$GRADLE_FILE" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+m = re.search(r'val appVersionName[\s\S]*?\?: "([^"]+)"', s)
+print(m.group(1) if m else '0.1.0')
+PY
+)"
+APP_CODE="$(python3 - "$GRADLE_FILE" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+m = re.search(r'val appVersionCode[\s\S]*?\?: ([0-9]+)', s)
+print(m.group(1) if m else '1')
+PY
+)"
 cat > "$WEB_DST/vespera-version.json" <<EOF
 {"versionCode":${APP_CODE:-1},"versionName":"${APP_NAME:-0.1.0}","apkUrl":"https://vespera.mzcy.dev/vespera.apk?v=$APK_VERSION"}
 EOF
