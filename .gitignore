@@ -51,3 +51,6 @@ android/.gradle/
 
 ### Docs ###
 README_TEMPLATE.md
+
+### Local assets ###
+assets/

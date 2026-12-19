@@ -184,12 +184,10 @@ infra/nginx/                           nginx site config
 infra/mongo/, infra/redis/             Local database configs
 scripts/                               Start, stop, proxy, tunnel, backup
 android/                               Native Android app
-assets/                                Screenshots and design notes
 ```
 
 ### References
 
-- [Design notes](assets/vespera-serverless-ai-roleplay-control-server-concept.md)
 - [TODO](TODO.md)
 
 </details>
