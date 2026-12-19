@@ -209,6 +209,10 @@ The footer shows `Vespera · <edition> · <branch>`:
 
 The Android app version is set in `android/app/build.gradle.kts`. Run `./scripts/start-proxy.sh` after a build so the web footer, APK link, and update manifest are current.
 
+Branches: `stable` holds released code, and `development` is for work in progress. Pull requests run the CI workflow (server tests, Android build, web script check).
+
+To publish a release, push a tag such as `v0.2.0` or `v0.3.0-alpha.1`. The GitHub Actions release workflow runs the tests, builds the server JAR and Android APK, and creates the release. Stable tags create `Release <version>`; tags with a suffix (`-alpha`, `-beta`, `-rc`) create `Alpha <version>` pre-releases.
+
 </details>
 
 #

@@ -1,0 +1,125 @@
+name: Release
+
+# Push a tag like v0.2.0 (stable) or v0.3.0-alpha.1 (pre-release).
+# Or run this workflow by hand for a tag that already exists.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (for example v0.2.0 or v0.3.0-alpha.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Parse version tag
+        id: ver
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "Bad tag: $TAG (expected vX.Y.Z or vX.Y.Z-alpha.N)"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          BASE="${VERSION%%-*}"
+          IFS=. read -r MAJ MIN PAT <<< "$BASE"
+          BASE_CODE=$(( MAJ * 10000 + MIN * 100 + PAT ))
+          if [[ "$VERSION" == *-* ]]; then
+            CHANNEL="prerelease"
+            LABEL="Alpha $VERSION"
+            CODE=$(( BASE_CODE * 10 ))
+            PRERELEASE="true"
+          else
+            CHANNEL="release"
+            LABEL="Release $VERSION"
+            CODE=$(( BASE_CODE * 10 + 1 ))
+            PRERELEASE="false"
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "channel=$CHANNEL"
+            echo "label=$LABEL"
+            echo "code=$CODE"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build control server
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test server
+        run: ./gradlew build --no-daemon
+
+      - uses: android-actions/setup-android@v3
+      - name: Build Android APK
+        working-directory: android
+        env:
+          RELEASE_CHANNEL: ${{ steps.ver.outputs.channel }}
+          GIT_BRANCH: ${{ steps.ver.outputs.tag }}
+        run: >-
+          ./gradlew --no-daemon assembleDebug
+          -PappVersionName=${{ steps.ver.outputs.version }}
+          -PappVersionCode=${{ steps.ver.outputs.code }}
+
+      - name: Collect release files
+        id: files
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p dist
+          SERVER_JAR=$(ls build/libs/*.jar | grep -v -- '-plain\.jar$' | head -1)
+          cp "$SERVER_JAR" "dist/vespera-server-${VERSION}.jar"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/Vespera-${VERSION}.apk"
+          ls -l dist
+          {
+            echo "server=dist/vespera-server-${VERSION}.jar"
+            echo "apk=dist/Vespera-${VERSION}.apk"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          LABEL: ${{ steps.ver.outputs.label }}
+          PRERELEASE: ${{ steps.ver.outputs.prerelease }}
+          SERVER_FILE: ${{ steps.files.outputs.server }}
+          APK_FILE: ${{ steps.files.outputs.apk }}
+        run: |
+          set -euo pipefail
+          if [ "$PRERELEASE" = "true" ]; then
+            MODE="--prerelease"
+          else
+            MODE="--latest"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$SERVER_FILE" "$APK_FILE" --clobber
+          else
+            gh release create "$TAG" "$SERVER_FILE" "$APK_FILE" \
+              --title "$LABEL" \
+              --generate-notes \
+              $MODE
+          fi
+          echo "Published $LABEL ($TAG)"
