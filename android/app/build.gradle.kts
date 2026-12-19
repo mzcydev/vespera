@@ -20,7 +20,12 @@ fun detectGitBranch(): String {
 }
 
 val appBranch = detectGitBranch()
-val releaseChannel = System.getenv("RELEASE_CHANNEL")?.trim()?.takeIf { it.isNotEmpty() } ?: "development"
+val releaseChannel = (providers.gradleProperty("appChannel").orNull
+    ?: System.getenv("RELEASE_CHANNEL"))?.trim()?.takeIf { it.isNotEmpty() } ?: "development"
+val appVersionName = (providers.gradleProperty("appVersionName").orNull
+    ?: System.getenv("APP_VERSION_NAME"))?.trim()?.takeIf { it.isNotEmpty() } ?: "0.2.0"
+val appVersionCode = (providers.gradleProperty("appVersionCode").orNull
+    ?: System.getenv("APP_VERSION_CODE"))?.trim()?.toIntOrNull() ?: 2
 
 android {
     namespace = "com.vespera.app"
@@ -30,8 +35,8 @@ android {
         applicationId = "com.vespera.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "GIT_BRANCH", "\"$appBranch\"")
         buildConfigField("String", "RELEASE_CHANNEL", "\"$releaseChannel\"")
     }
