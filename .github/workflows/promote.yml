@@ -1,0 +1,124 @@
+name: Promote to stable
+
+# Runs after the CI workflow passes on a push to development.
+# Opens a pull request to stable, waits for its checks, merges it,
+# and creates a release tag when the app version is new.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [development]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-stable
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote development to stable
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check automation token
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Missing repository secret AUTOMATION_TOKEN (a PAT with Contents and Pull requests write access)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 0
+          token: ${{ secrets.AUTOMATION_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "vespera-bot"
+          git config user.email "vespera-bot@users.noreply.github.com"
+
+      - name: Check for changes
+        id: changes
+        run: |
+          set -euo pipefail
+          git fetch origin stable
+          if git diff --quiet origin/stable...HEAD; then
+            echo "Development has no changes for stable. Nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open pull request
+        id: pr
+        if: steps.changes.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+        run: |
+          set -euo pipefail
+          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head development --base stable --state open --json number --jq '.[0].number // empty')
+          if [ -z "$PR" ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" \
+              --base stable --head development \
+              --title "Promote development to stable" \
+              --body "Automatic pull request. All CI tests passed on development."
+            PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head development --base stable --state open --json number --jq '.[0].number // empty')
+          fi
+          if [ -z "$PR" ]; then
+            echo "Could not find or create the pull request."
+            exit 1
+          fi
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+          echo "Pull request #$PR"
+
+      - name: Wait for checks and merge
+        if: steps.changes.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          # Wait until GitHub has registered the PR checks.
+          for i in $(seq 1 24); do
+            OUT=$(gh pr checks "$PR" --repo "$GITHUB_REPOSITORY" 2>&1 || true)
+            if ! echo "$OUT" | grep -qi "no checks reported"; then
+              break
+            fi
+            sleep 10
+          done
+          gh pr checks "$PR" --repo "$GITHUB_REPOSITORY" --watch --interval 15
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash
+
+      - name: Release if version is new
+        id: release
+        if: steps.changes.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 - <<'EOF'
+          import re
+          src = open('android/app/build.gradle.kts').read()
+          m = re.search(r'val appVersionName[\s\S]*?\?: "([^"]+)"', src)
+          if not m:
+              raise SystemExit('Cannot read appVersionName from build.gradle.kts')
+          print(m.group(1))
+          EOF
+          )
+          git fetch origin stable --tags
+          TAG="v${VERSION}"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists. No new release."
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git checkout -B stable origin/stable
+          git tag -a "$TAG" -m "Vespera $VERSION"
+          git push origin "refs/tags/$TAG"
+          echo "Pushed tag $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
