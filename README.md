@@ -213,7 +213,7 @@ Branches: `stable` holds released code, and `development` is for work in progres
 
 When CI passes on `development`, the Promote workflow opens a pull request to `stable`, waits for the PR checks, and squash-merges it. If the app version in `android/app/build.gradle.kts` has no tag yet, it pushes tag `v<version>` and the Release workflow builds the server JAR and Android APK and creates the release. Stable tags create `Release <version>`; tags with a suffix (`-alpha`, `-beta`, `-rc`) create `Alpha <version>` pre-releases. You can also push a tag by hand.
 
-The Promote workflow needs the repository secret `AUTOMATION_TOKEN`: a PAT with Contents and Pull requests write access.
+The Promote workflow needs the repository secret `AUTOMATION_TOKEN`: a PAT with Contents and Pull requests write access. CI starts temporary Redis and MongoDB service containers for the server tests.
 
 </details>
 
