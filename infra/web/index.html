@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vespera</title>
+  <meta name="description" content="Vespera is a private AI roleplay server. Use the Android app to connect.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121016;
+      --surface: #1b1822;
+      --surface-2: #2a2533;
+      --primary: #c7a6ff;
+      --on-primary: #2a1847;
+      --text: #e8e0ee;
+      --muted: #b9adc7;
+      --line: #352f42;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 500px at 50% -10%, rgba(160, 110, 255, .28), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+    }
+    main {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(27, 24, 34, .86);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 36px 28px 30px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+      text-align: center;
+    }
+    .mark {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 18px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #d9c2ff, #8f6bd6);
+      display: grid;
+      place-items: center;
+      color: #24143f;
+      font-size: 34px;
+      font-weight: 800;
+      box-shadow: 0 10px 30px rgba(160, 110, 255, .35);
+    }
+    h1 {
+      margin: 0;
+      font-size: 2.1rem;
+      letter-spacing: -.02em;
+    }
+    .tagline {
+      margin: 6px 0 22px;
+      color: var(--primary);
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: .98rem;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 24px 0 20px;
+    }
+    a.button {
+      display: block;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--on-primary);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    a.button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    a.button svg { display: inline-block; }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .pill.soon {
+      background: rgba(255, 214, 140, .10);
+      border-color: rgba(255, 214, 140, .28);
+      color: #ffd68c;
+    }
+    .soon-dot {
+      background: #ffd68c;
+      box-shadow: 0 0 8px #ffd68c;
+    }
+    a.button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+    .note {
+      font-size: .84rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(199, 166, 255, .12);
+      border: 1px solid rgba(199, 166, 255, .25);
+      color: var(--primary);
+      font-size: .8rem;
+      font-weight: 600;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7ef0b2;
+      box-shadow: 0 0 8px #7ef0b2;
+    }
+    footer {
+      margin-top: 18px;
+      color: #8d819c;
+      font-size: .78rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">V</div>
+    <h1>Vespera</h1>
+    <div class="tagline">Private AI roleplay</div>
+    <p>Vespera is a private roleplay server. Chat in your browser or use the Android app.</p>
+
+    <div class="actions">
+      <a class="button" href="/">Open web app</a>
+      <a class="button secondary" href="/vespera.apk?v=__APK_VERSION__" download>Download Android app</a>
+      <a class="button secondary" href="https://github.com/MZCY" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
+    </div>
+
+    <p class="note">The download is a debug build. Allow "Install unknown apps" on your phone when Android asks.</p>
+
+    <div class="pills">
+      <div class="pill"><span class="dot"></span> Server online</div>
+    </div>
+  </main>
+  <footer>Vespera control server &middot; vespera.mzcy.dev</footer>
+</body>
+</html>
