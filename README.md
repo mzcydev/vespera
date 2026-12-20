@@ -2,7 +2,7 @@
 
 # ☁️ Vespera
 
-[![Version](https://img.shields.io/badge/version-0.2.0-c7a6ff?style=for-the-badge&logo=android&logoColor=white)]()
+[![Version](https://img.shields.io/badge/version-1.0.0-c7a6ff?style=for-the-badge&logo=android&logoColor=white)]()
 [![Channel](https://img.shields.io/badge/channel-Development%20Edition-f0a6c0?style=for-the-badge)]()
 [![Server](https://img.shields.io/badge/server-Kotlin%20%2F%20Spring%20Boot-6db33f?style=for-the-badge&logo=springboot&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Web-8f6bd6?style=for-the-badge&logo=android&logoColor=white)]()
