@@ -23,9 +23,9 @@ val appBranch = detectGitBranch()
 val releaseChannel = (providers.gradleProperty("appChannel").orNull
     ?: System.getenv("RELEASE_CHANNEL"))?.trim()?.takeIf { it.isNotEmpty() } ?: "development"
 val appVersionName = (providers.gradleProperty("appVersionName").orNull
-    ?: System.getenv("APP_VERSION_NAME"))?.trim()?.takeIf { it.isNotEmpty() } ?: "0.2.0"
+    ?: System.getenv("APP_VERSION_NAME"))?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
 val appVersionCode = (providers.gradleProperty("appVersionCode").orNull
-    ?: System.getenv("APP_VERSION_CODE"))?.trim()?.toIntOrNull() ?: 2
+    ?: System.getenv("APP_VERSION_CODE"))?.trim()?.toIntOrNull() ?: 100001
 
 android {
     namespace = "com.vespera.app"
