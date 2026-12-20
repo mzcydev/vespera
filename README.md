@@ -186,6 +186,8 @@ scripts/                               Start, stop, proxy, tunnel, backup
 android/                               Native Android app
 ```
 
+The local `assets/` folder (screenshots and design notes) is ignored and not tracked.
+
 ### References
 
 - [TODO](TODO.md)
