@@ -43,6 +43,9 @@ out/
 infra/data/
 infra/logs/
 infra/backups/
+# Local server secrets and the RunPod guide (it holds an API key)
+infra/vespera.env
+vespera-runpod-vllm-integration-guide.md
 
 ### Android ###
 android/local.properties

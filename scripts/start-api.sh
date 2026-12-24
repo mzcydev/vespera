@@ -6,6 +6,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/infra/logs"
 
 cd "$ROOT"
+
+# Local server settings and secrets (GPU key, JWT secret). Not tracked by git.
+if [ -f "$ROOT/infra/vespera.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/infra/vespera.env"
+  set +a
+fi
+
 ./gradlew bootJar --no-daemon -q
 
 if screen -ls | grep -q "[0-9]\+\.vespera-api"; then

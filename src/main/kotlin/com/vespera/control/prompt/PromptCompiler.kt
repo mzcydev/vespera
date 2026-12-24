@@ -93,8 +93,32 @@ class PromptCompiler(
 			val insertAt = maxOf(1, result.size - depth)
 			result.add(insertAt, GpuMessage("system", "[Author's note: $authorNote]"))
 		}
-		return result
+		return trimToBudget(result)
 	}
+
+	/**
+	 * Keeps the prompt under the model context limit (8192 tokens, minus room for the reply).
+	 * Drops the oldest conversation messages first. System messages and the newest user
+	 * message are kept. If the system prompt alone is too big, it is cut to fit.
+	 */
+	private fun trimToBudget(messages: MutableList<GpuMessage>): List<GpuMessage> {
+		while (estimateTokens(messages) > PROMPT_TOKEN_BUDGET && messages.count { it.role != "system" } > 1) {
+			val index = messages.indexOfFirst { it.role != "system" }
+			if (index < 0) break
+			messages.removeAt(index)
+		}
+		if (estimateTokens(messages) > PROMPT_TOKEN_BUDGET) {
+			val first = messages[0]
+			val maxChars = PROMPT_TOKEN_BUDGET * CHARS_PER_TOKEN
+			if (first.role == "system" && first.content.length > maxChars) {
+				messages[0] = first.copy(content = first.content.take(maxChars))
+			}
+		}
+		return messages
+	}
+
+	private fun estimateTokens(messages: List<GpuMessage>): Int =
+		messages.sumOf { (it.content.length + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN }
 
 	/**
 	 * Returns the content of lorebook entries whose keys appear in the recent messages.
@@ -133,5 +157,9 @@ class PromptCompiler(
 		const val WINDOW_MESSAGES = 25
 		const val AUTHOR_NOTE_DEPTH = 2
 		const val MAX_LORE_PASSES = 3
+
+		/** Target prompt size in tokens. The model limit is 8192; the rest is left for the reply. */
+		const val PROMPT_TOKEN_BUDGET = 6000
+		const val CHARS_PER_TOKEN = 4
 	}
 }

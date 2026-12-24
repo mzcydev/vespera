@@ -29,7 +29,8 @@ class ReplyController(
 	}
 
 	private fun stream(generate: ((String) -> Unit) -> Message): SseEmitter {
-		val emitter = SseEmitter(180_000L)
+		// Long enough for a RunPod cold start (240 s) plus inference.
+		val emitter = SseEmitter(300_000L)
 		replyExecutor.execute {
 			try {
 				val saved = generate { delta ->

@@ -150,7 +150,12 @@ Useful environment variables:
 | `JWT_SECRET` | random per start | Set it to keep sessions valid across restarts |
 | `COOKIE_SECURE` | `true` | Set `false` only for local HTTP tests |
 | `GPU_STUB` | `true` | `true` uses the built-in stub reply |
-| `GPU_BASE_URL`, `GPU_API_KEY`, `GPU_MODEL` | - | Real GPU worker settings |
+| `GPU_BASE_URL` | RunPod endpoint | RunPod Serverless endpoint (`https://api.runpod.ai/v2/<id>`) or any OpenAI-compatible base URL |
+| `GPU_API_KEY` / `RUNPOD_NEW` | - | RunPod API key |
+| `GPU_MODEL` | `valdemardi/dolphin3.0-r1-mistral-24b-awq` | Model name (the server always sends it lowercase) |
+| `GPU_COLD_WAIT_SECONDS` / `GPU_WARM_WAIT_SECONDS` | `240` / `30` | Max wait for a reply on a cold or warm worker |
+
+`scripts/start-api.sh` loads `infra/vespera.env` when the file exists. Put `GPU_*`, `RUNPOD_NEW` and `JWT_SECRET` there. The file is not tracked by git.
 
 </details>
 
