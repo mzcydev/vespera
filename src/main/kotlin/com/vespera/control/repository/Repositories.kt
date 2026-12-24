@@ -10,6 +10,8 @@ import com.vespera.control.model.Message
 import com.vespera.control.model.MessageImage
 import com.vespera.control.model.Notification
 import com.vespera.control.model.Persona
+import com.vespera.control.model.PromptTemplate
+import com.vespera.control.model.Share
 import org.springframework.data.mongodb.repository.MongoRepository
 import java.util.Optional
 
@@ -41,6 +43,13 @@ interface LorebookRepository : MongoRepository<Lorebook, String> {
 	fun findByCharacterId(characterId: String): List<Lorebook>
 	fun findByCharacterIdIsNull(): List<Lorebook>
 }
+
+interface ShareRepository : MongoRepository<Share, String> {
+	fun findByCharacterId(characterId: String): List<Share>
+	fun deleteByCharacterId(characterId: String)
+}
+
+interface PromptTemplateRepository : MongoRepository<PromptTemplate, String>
 
 interface MessageRepository : MongoRepository<Message, String> {
 	fun findByChatIdOrderByCreatedAtAsc(chatId: String): List<Message>

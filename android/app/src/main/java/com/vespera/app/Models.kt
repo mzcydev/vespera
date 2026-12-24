@@ -77,6 +77,7 @@ data class ChatDto(
     val personaId: String? = null,
     val title: String? = null,
     val authorNote: String? = null,
+    val worldInfo: String? = null,
     val authorNoteDepth: Int? = null,
     val checkInEnabled: Boolean? = null,
     val createdAt: String? = null,
@@ -92,6 +93,7 @@ data class CreateChatRequest(
 data class UpdateChatRequest(
     val title: String? = null,
     val authorNote: String? = null,
+    val worldInfo: String? = null,
     val authorNoteDepth: Int? = null,
     val checkInEnabled: Boolean? = null,
     val checkInDelayHours: Int? = null,
@@ -121,6 +123,30 @@ data class ReplyRequest(val content: String)
 data class SelectSwipeRequest(val activeSwipeIndex: Int)
 
 data class RegisterDeviceRequest(val token: String, val platform: String = "android")
+
+data class PromptTemplateDto(
+    val id: String? = null,
+    val name: String? = null,
+    val text: String? = null,
+    val category: String? = null,
+)
+
+data class TemplateRequest(val name: String, val text: String, val category: String = "")
+
+data class SearchResultDto(
+    val chatId: String? = null,
+    val chatTitle: String? = null,
+    val characterId: String? = null,
+    val characterName: String? = null,
+    val messageId: String? = null,
+    val role: String? = null,
+    val snippet: String? = null,
+    val createdAt: String? = null,
+)
+
+data class ShareLinkDto(val token: String? = null, val url: String? = null)
+
+data class ImportCharacterRequest(val token: String)
 
 data class NotificationDto(
     val id: String? = null,

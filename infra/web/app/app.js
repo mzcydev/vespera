@@ -36,6 +36,8 @@
     streamText: null,
     chatError: null,
     editingPersona: null,
+    templates: [],
+    messageResults: [],
   };
 
   const imgUrls = new Map();
@@ -400,6 +402,7 @@
       state.view = 'tabs';
       try { await loadCharacters(); } catch (e) { /* tabs will show the error */ }
       render();
+      maybeOpenSharedLink();
     } catch (e) {
       showErr(e.message);
       buttons.forEach(function (b) { b.disabled = false; });
@@ -419,6 +422,7 @@
     send: 'M2.01 21L23 12 2.01 3 2 10l15 2-15 2z',
     refresh: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+    share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z',
   };
 
   function svg(name) {
@@ -462,10 +466,11 @@
         '<div id="discover-list">' + spinner() + '</div>';
     }
     if (tab === 'search') {
-      return '<div class="header"><div class="title">Search</div><div class="sub">Find a character by name or description</div></div>' +
+      return '<div class="header"><div class="title">Search</div><div class="sub">Find a character or a chat message</div></div>' +
         '<div class="searchbar">' + svg('search') +
-        '<input id="search-input" placeholder="Search characters" value="' + esc(state.query) + '"></div>' +
-        '<div id="search-list">' + spinner() + '</div>';
+        '<input id="search-input" placeholder="Search characters and messages" value="' + esc(state.query) + '"></div>' +
+        '<div class="scroll-area"><div id="search-list">' + spinner() + '</div>' +
+        '<div id="search-messages"></div></div>';
     }
     if (tab === 'create') return createTabHtml();
     if (tab === 'chats') {
@@ -538,10 +543,61 @@
     const isDiscover = state.tab === 'discover';
     const input = app.querySelector(isDiscover ? '#discover-search' : '#search-input');
     const box = app.querySelector(isDiscover ? '#discover-list' : '#search-list');
+    const msgBox = app.querySelector('#search-messages');
+    let msgTimer = null;
+    let msgSeq = 0;
+    async function runMessageSearch() {
+      if (!msgBox) return;
+      const q = state.query.trim();
+      const seq = ++msgSeq;
+      if (!q) {
+        msgBox.innerHTML = '';
+        return;
+      }
+      msgBox.innerHTML = spinner();
+      try {
+        const results = await api('/api/v1/search?q=' + encodeURIComponent(q));
+        if (seq !== msgSeq) return;
+        state.messageResults = results || [];
+        if (!results.length) {
+          msgBox.innerHTML = '<div class="section-title">Messages</div><div class="none">No messages match "' + esc(q) + '".</div>';
+          return;
+        }
+        msgBox.innerHTML = '<div class="section-title">Messages</div>' + results.map(function (r, i) {
+          return '<div class="row" data-open-result="' + i + '">' +
+            '<div class="row-main"><div class="row-title">' + fmt(r.characterName || 'Character') +
+            ' <span style="color:var(--muted);font-size:.72rem;font-weight:400">' + esc(r.role === 'user' ? 'You' : 'Character') + '</span></div>' +
+            '<div class="row-sub">' + fmt(r.snippet || '') + '</div></div></div>' +
+            (i < results.length - 1 ? '<div class="divider"></div>' : '');
+        }).join('');
+        msgBox.querySelectorAll('[data-open-result]').forEach(function (row) {
+          row.addEventListener('click', async function () {
+            const r = results[Number(row.dataset.openResult)];
+            if (!r) return;
+            try {
+              const chat = await api('/api/v1/chats/' + encodeURIComponent(r.chatId));
+              let character = charById(r.characterId);
+              if (!character) {
+                character = { id: r.characterId, name: r.characterName || 'Character' };
+              }
+              openChat(character, chat);
+            } catch (e) {
+              msgBox.innerHTML = '<div class="error">' + esc(e.message) + '</div>';
+            }
+          });
+        });
+      } catch (e) {
+        if (seq === msgSeq) msgBox.innerHTML = '<div class="error">' + esc(e.message) + '</div>';
+      }
+    }
     function paint() {
       box.innerHTML = isDiscover ? discoverListHtml() : searchListHtml();
       bindRows(box);
       hydrateAvatars(box);
+      if (msgBox) {
+        clearTimeout(msgTimer);
+        msgTimer = setTimeout(runMessageSearch, 300);
+      }
     }
     input.addEventListener('input', function () {
       state.query = input.value;
@@ -575,6 +631,7 @@
     const desc = state.createDesc || '';
     const first = state.createFirst || '';
     return '<div class="header"><div class="title">Create</div></div>' +
+      '<div style="padding:0 16px 8px"><button class="btn ghost small" type="button" id="import-open">Import from share link</button></div>' +
       '<div class="scroll-area"><div class="persona-scroll">' +
       '<label class="persona-avatar create-avatar" id="image-drop" title="Add image">' +
       '<input type="file" accept="image/*" id="c-image" hidden>' +
@@ -661,6 +718,9 @@
         count.textContent = next.length + '/' + MAX_DESC;
       });
     });
+
+    const importBtn = app.querySelector('#import-open');
+    if (importBtn) importBtn.addEventListener('click', function () { openImportDialog(''); });
 
     const memBox = app.querySelector('#memories');
     function paintMemories() {
@@ -926,10 +986,12 @@
         api('/api/v1/personas'),
         api('/api/v1/auth/sessions').catch(function () { return []; }),
         api('/api/v1/auth/2fa/status').catch(function () { return { enabled: false }; }),
+        api('/api/v1/templates').catch(function () { return []; }),
       ]);
       const personas = results[0];
       const sessions = results[1] || [];
       const twoFa = results[2] || { enabled: false };
+      const templates = results[3] || [];
       box.innerHTML =
         '<div style="text-align:center;padding:4px 0 18px">' +
         '<div class="persona-avatar" style="width:104px;height:104px;margin:0 auto 12px">' + esc((username || 'V').slice(0, 1).toUpperCase()) + '</div>' +
@@ -944,7 +1006,18 @@
         '<div style="font-weight:600">Personas</div>' +
         '<button class="btn ghost small" id="persona-add">+ Add</button></div>' +
         '<div id="persona-list">' + personaListHtml(personas) + '</div></div>' +
+        '<div class="card" style="margin:0 16px 12px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">' +
+        '<div style="font-weight:600;font-size:.92rem">Prompt templates</div>' +
+        '<button class="btn ghost small" id="template-add">+ Add</button></div>' +
+        '<div style="color:var(--muted);font-size:.82rem;margin-bottom:8px">Reusable notes and rules. Add one to a chat from the chat note button.</div>' +
+        '<div id="template-list">' + templateListHtml(templates) + '</div></div>' +
         '<div class="card" style="margin:0 16px 12px">' + twoFaHtml(twoFa.enabled) + '</div>' +
+        '<div class="card" style="margin:0 16px 12px">' +
+        '<div style="font-weight:600;font-size:.92rem">Data</div>' +
+        '<div style="color:var(--muted);font-size:.82rem;margin:4px 0 10px">Download all characters, personas, chats, messages, lorebooks and templates as one JSON file.</div>' +
+        '<button class="btn ghost small" id="export-json">Export data (JSON)</button>' +
+        '<div class="error" id="export-err" style="display:none"></div></div>' +
         '<div class="card" style="margin:0 16px 12px">' +
         '<div style="font-weight:600;font-size:.92rem;margin-bottom:4px">Connected devices</div>' +
         sessionsHtml(sessions) + '</div>' +
@@ -955,6 +1028,9 @@
         '<div style="text-align:center;color:var(--muted);font-size:.8rem;margin-top:12px">Vespera &middot; __VERSION_LABEL__ &middot; __GIT_BRANCH__</div></div>';
       bindPersonaList(personas);
       box.querySelector('#persona-add').addEventListener('click', function () { openPersona(null); });
+      box.querySelector('#template-add').addEventListener('click', function () { openTemplateDialog(); });
+      bindTemplateList(templates);
+      box.querySelector('#export-json').addEventListener('click', exportJson);
       bindTwoFa(box, twoFa.enabled);
       bindDevices(box, sessions);
       box.querySelector('#logout-btn').addEventListener('click', doLogout);
@@ -976,6 +1052,87 @@
         (p.description ? '<div class="row-sub">' + fmt(p.description) + '</div>' : '') +
         '</div></div>';
     }).join('');
+  }
+
+  function templateListHtml(templates) {
+    if (!templates.length) {
+      return '<div style="color:var(--muted);font-size:.85rem">No templates yet.</div>';
+    }
+    return templates.map(function (t) {
+      return '<div class="row" style="padding:8px 4px">' +
+        '<div class="row-main"><div class="row-title" style="font-size:.95rem">' + fmt(t.name || 'Template') + '</div>' +
+        (t.text ? '<div class="row-sub">' + fmt(t.text) + '</div>' : '') + '</div>' +
+        '<button class="icon-btn" data-delete-template="' + esc(t.id) + '" title="Delete template">' + svg('trash') + '</button></div>';
+    }).join('');
+  }
+
+  function bindTemplateList(templates) {
+    app.querySelectorAll('[data-delete-template]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        try {
+          await api('/api/v1/templates/' + encodeURIComponent(btn.dataset.deleteTemplate), { method: 'DELETE' });
+          mountProfile();
+        } catch (e) { /* ignore */ }
+      });
+    });
+  }
+
+  function openTemplateDialog() {
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = '<div class="dialog"><h3>New template</h3>' +
+      '<label class="field"><span>Name</span><input id="template-name" maxlength="80" placeholder="For example: Slow burn rules"></label>' +
+      '<label class="field"><span>Text</span><textarea id="template-text" rows="6" placeholder="Rules or facts to add to a chat"></textarea></label>' +
+      '<div class="error" id="template-err" style="display:none"></div>' +
+      '<div class="dialog-actions"><button class="link" data-x="cancel">Cancel</button>' +
+      '<button class="link" data-x="ok">Save</button></div></div>';
+    document.body.appendChild(wrap);
+    const textArea = wrap.querySelector('#template-text');
+    attachPickers(textArea);
+    wrap.addEventListener('click', async function (e) {
+      if (e.target === wrap || e.target.dataset.x === 'cancel') wrap.remove();
+      if (e.target.dataset.x === 'ok') {
+        const name = wrap.querySelector('#template-name').value.trim();
+        const text = textArea.value.trim();
+        const errBox = wrap.querySelector('#template-err');
+        if (!name || !text) {
+          errBox.textContent = 'Name and text are required.';
+          errBox.style.display = 'block';
+          return;
+        }
+        try {
+          await api('/api/v1/templates', { method: 'POST', body: { name: name, text: text } });
+          wrap.remove();
+          mountProfile();
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.style.display = 'block';
+        }
+      }
+    });
+  }
+
+  async function exportJson() {
+    const errBox = app.querySelector('#export-err');
+    if (errBox) errBox.style.display = 'none';
+    try {
+      const res = await fetch(baseUrl.replace(/\/$/, '') + '/api/v1/export', { credentials: 'include' });
+      if (!res.ok) throw new Error('Export failed (' + res.status + ').');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vespera-export.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    } catch (e) {
+      if (errBox) {
+        errBox.textContent = e.message;
+        errBox.style.display = 'block';
+      }
+    }
   }
 
   function bindPersonaList(personas) {
@@ -1002,6 +1159,7 @@
       '<div class="topbar">' +
       '<button class="icon-btn" id="char-back" title="Back">' + svg('back') + '</button>' +
       '<div class="topbar-title">' + fmt(c.name || 'Character') + '</div>' +
+      '<button class="icon-btn" id="char-share" title="Share character">' + svg('share') + '</button>' +
       '<button class="icon-btn" id="char-delete" title="Delete character">' + svg('trash') + '</button>' +
       '</div>' +
       '<div class="scroll-area">' +
@@ -1031,6 +1189,35 @@
           showCharError(e.message);
         }
       });
+    });
+    app.querySelector('#char-share').addEventListener('click', async function () {
+      try {
+        const link = await api('/api/v1/characters/' + encodeURIComponent(c.id) + '/share', { method: 'POST' });
+        const url = link.url || ('https://vespera.mzcy.dev/app/?share=' + encodeURIComponent(link.token));
+        const wrap = document.createElement('div');
+        wrap.className = 'overlay';
+        wrap.innerHTML = '<div class="dialog"><h3>Share character</h3>' +
+          '<p>Anyone with this link can view and import a copy of ' + esc(c.name || 'this character') + '.</p>' +
+          '<input id="share-url" readonly value="' + esc(url) + '" style="width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--text)">' +
+          '<div class="dialog-actions"><button class="link" data-x="cancel">Close</button>' +
+          '<button class="link" data-x="copy">Copy link</button></div></div>';
+        document.body.appendChild(wrap);
+        wrap.addEventListener('click', function (e) {
+          if (e.target === wrap || e.target.dataset.x === 'cancel') wrap.remove();
+          if (e.target.dataset.x === 'copy') {
+            const input = wrap.querySelector('#share-url');
+            input.select();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(url).catch(function () { document.execCommand('copy'); });
+            } else {
+              document.execCommand('copy');
+            }
+            e.target.textContent = 'Copied';
+          }
+        });
+      } catch (e) {
+        showCharError(e.message);
+      }
     });
     app.querySelector('#start-chat').addEventListener('click', startChat);
     loadCharacterChats(c);
@@ -1144,11 +1331,11 @@
     });
     app.querySelector('#chat-note').addEventListener('click', function () {
       const chat = state.currentChat;
-      noteDialog(chat && chat.authorNote, async function (value) {
+      chatNotesDialog(chat, async function (values) {
         try {
           const updated = await api('/api/v1/chats/' + encodeURIComponent(chat.id), {
             method: 'PATCH',
-            body: { authorNote: value },
+            body: { authorNote: values.authorNote, worldInfo: values.worldInfo },
           });
           state.currentChat = updated;
         } catch (e) {
@@ -1383,6 +1570,92 @@
     }
   }
 
+  function chatNotesDialog(chat, onSave) {
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = '<div class="dialog"><h3>Chat notes</h3>' +
+      '<p>Author note guides the tone. Leave empty to use the character default.</p>' +
+      '<label class="field"><span>Author note</span><textarea id="note-text">' + esc((chat && chat.authorNote) || '') + '</textarea></label>' +
+      '<p>World info and rules: facts and rules the character always remembers in this chat.</p>' +
+      '<label class="field"><span>World info</span><textarea id="world-text">' + esc((chat && chat.worldInfo) || '') + '</textarea></label>' +
+      '<div id="note-templates"></div>' +
+      '<div class="dialog-actions"><button class="link" data-x="cancel">Cancel</button>' +
+      '<button class="link" data-x="ok">Save</button></div></div>';
+    document.body.appendChild(wrap);
+    const noteArea = wrap.querySelector('#note-text');
+    const worldArea = wrap.querySelector('#world-text');
+    attachPickers(noteArea);
+    attachPickers(worldArea);
+    api('/api/v1/templates').then(function (templates) {
+      const holder = wrap.querySelector('#note-templates');
+      if (!holder) return;
+      if (!templates || !templates.length) return;
+      holder.innerHTML = '<div class="label" style="text-align:left">Templates (tap to add to world info)</div>' +
+        '<div class="chips">' + templates.map(function (t, i) {
+          return '<button class="chip" type="button" data-note-template="' + i + '">+ ' + esc(t.name || 'Template') + '</button>';
+        }).join('') + '</div>';
+      holder.querySelectorAll('[data-note-template]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const t = templates[Number(btn.dataset.noteTemplate)];
+          if (!t || !t.text) return;
+          worldArea.value = worldArea.value.trim() ? worldArea.value.replace(/\s+$/, '') + '\n' + t.text : t.text;
+        });
+      });
+    }).catch(function () { /* templates are optional */ });
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap || e.target.dataset.x === 'cancel') wrap.remove();
+      if (e.target.dataset.x === 'ok') {
+        const values = { authorNote: noteArea.value, worldInfo: worldArea.value };
+        wrap.remove();
+        onSave(values);
+      }
+    });
+  }
+
+  function openImportDialog(token) {
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = '<div class="dialog"><h3>Import character</h3>' +
+      '<p>Paste a Vespera share link or token.</p>' +
+      '<input id="import-token" value="' + esc(token || '') + '" placeholder="Share link or token" style="width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--text)">' +
+      '<div class="error" id="import-err" style="display:none"></div>' +
+      '<div class="dialog-actions"><button class="link" data-x="cancel">Cancel</button>' +
+      '<button class="link" data-x="ok">Import</button></div></div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', async function (e) {
+      if (e.target === wrap || e.target.dataset.x === 'cancel') wrap.remove();
+      if (e.target.dataset.x === 'ok') {
+        const raw = wrap.querySelector('#import-token').value.trim();
+        const tok = raw.indexOf('share=') >= 0 ? raw.split('share=')[1].split('&')[0].split('#')[0] : raw;
+        const errBox = wrap.querySelector('#import-err');
+        if (!tok) {
+          errBox.textContent = 'Paste a share link or token.';
+          errBox.style.display = 'block';
+          return;
+        }
+        try {
+          const created = await api('/api/v1/characters/import', { method: 'POST', body: { token: tok } });
+          state.characters.push(created);
+          wrap.remove();
+          openCharacter(created);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.style.display = 'block';
+        }
+      }
+    });
+  }
+
+  function maybeOpenSharedLink() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('share');
+      if (!token) return;
+      window.history.replaceState({}, '', window.location.pathname);
+      openImportDialog(token);
+    } catch (e) { /* ignore */ }
+  }
+
   /* ---------- persona editor ---------- */
   function openPersona(persona) {
     state.editingPersona = persona || null;
@@ -1527,6 +1800,7 @@
       state.tab = 'discover';
       try { await loadCharacters(); } catch (e) { /* tabs will show the error */ }
       render();
+      maybeOpenSharedLink();
     } catch (e) {
       state.view = 'login';
       renderLogin();

@@ -41,6 +41,7 @@ data class UpdateChatRequest(
 	val pinnedMemories: List<String>? = null,
 	val samplerOverrides: Map<String, Double>? = null,
 	val authorNote: String? = null,
+	val worldInfo: String? = null,
 	@field:Min(0) @field:Max(20) val authorNoteDepth: Int? = null,
 	val checkInEnabled: Boolean? = null,
 	@field:Min(1) @field:Max(168) val checkInDelayHours: Int? = null,

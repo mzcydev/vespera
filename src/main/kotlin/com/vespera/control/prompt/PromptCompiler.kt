@@ -75,6 +75,9 @@ class PromptCompiler(
 				append("\nPinned memories (never forget):\n")
 				chat.pinnedMemories.forEach { append("- $it\n") }
 			}
+			if (chat.worldInfo.isNotBlank()) {
+				append("\nWorld info and rules for this chat:\n${chat.worldInfo.trim()}\n")
+			}
 			if (chat.rollingSummary.isNotBlank()) append("\nStory so far:\n${chat.rollingSummary}\n")
 		}.trim()
 

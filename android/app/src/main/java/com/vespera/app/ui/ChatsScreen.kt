@@ -1,5 +1,6 @@
 package com.vespera.app.ui
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.vespera.app.ApiClient
@@ -53,6 +56,7 @@ import com.vespera.app.CharacterDto
 import com.vespera.app.ChatDto
 import com.vespera.app.CreateChatRequest
 import com.vespera.app.CreatePersonaRequest
+import com.vespera.app.ImportCharacterRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +69,7 @@ fun ChatsScreen(
     onOpenChat: (ChatDto) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var chats by remember { mutableStateOf<List<ChatDto>>(emptyList()) }
     var personaId by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -72,6 +77,10 @@ fun ChatsScreen(
     var creating by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatDto?>(null) }
     var confirmDeleteCharacter by remember { mutableStateOf(false) }
+    var importOpen by remember { mutableStateOf(false) }
+    var importLink by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var importBusy by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
 
     LaunchedEffect(reloadKey) {
@@ -149,6 +158,28 @@ fun ChatsScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = {
+                            val id = character.id ?: return@IconButton
+                            scope.launch {
+                                try {
+                                    val link = withContext(Dispatchers.IO) { ApiClient.api().shareCharacter(id) }
+                                    val url = link.url ?: "https://vespera.mzcy.dev/app/?share=${link.token ?: ""}"
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, url)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "Share character"))
+                                } catch (t: Throwable) {
+                                    error = ApiClient.errorMessage(t)
+                                }
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share character",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
                         IconButton(onClick = { confirmDeleteCharacter = true }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -177,12 +208,10 @@ fun ChatsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val imageUrl = ApiClient.absoluteUrl(character.avatarUrl)
-                        if (imageUrl != null) {
-                            AsyncImage(
-                                model = imageUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
+                        val imagePath = character.avatarUrl
+                        if (!imagePath.isNullOrBlank()) {
+                            AuthImage(
+                                path = imagePath,
                                 modifier = Modifier
                                     .size(84.dp)
                                     .clip(RoundedCornerShape(20.dp)),
@@ -236,6 +265,21 @@ fun ChatsScreen(
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(if (creating) "Starting..." else "Start new chat")
+                }
+
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        importLink = ""
+                        importError = null
+                        importOpen = true
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Text("Import from share link")
                 }
 
                 if (error != null) {
@@ -296,6 +340,67 @@ fun ChatsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteCharacter = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (importOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!importBusy) importOpen = false },
+            title = { Text("Import character") },
+            text = {
+                Column {
+                    Text(
+                        text = "Paste a Vespera share link or token.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = importLink,
+                        onValueChange = { importLink = it },
+                        label = { Text("Share link") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (importError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = importError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !importBusy, onClick = {
+                    val raw = importLink.trim()
+                    val token = if (raw.contains("share=")) raw.substringAfter("share=").substringBefore("&").substringBefore("#") else raw
+                    if (token.isBlank()) {
+                        importError = "Paste a share link or token."
+                        return@TextButton
+                    }
+                    importBusy = true
+                    importError = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                ApiClient.api().importCharacter(ImportCharacterRequest(token))
+                            }
+                            importBusy = false
+                            importOpen = false
+                            reloadKey++
+                        } catch (t: Throwable) {
+                            importBusy = false
+                            importError = ApiClient.errorMessage(t)
+                        }
+                    }
+                }) { Text(if (importBusy) "Importing..." else "Import") }
+            },
+            dismissButton = {
+                TextButton(enabled = !importBusy, onClick = { importOpen = false }) { Text("Cancel") }
             },
         )
     }

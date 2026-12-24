@@ -2,7 +2,7 @@
 
 # ☁️ Vespera
 
-[![Version](https://img.shields.io/badge/version-1.0.0-c7a6ff?style=for-the-badge&logo=android&logoColor=white)]()
+[![Version](https://img.shields.io/badge/version-1.1.0-c7a6ff?style=for-the-badge&logo=android&logoColor=white)]()
 [![Channel](https://img.shields.io/badge/channel-Development%20Edition-f0a6c0?style=for-the-badge)]()
 [![Server](https://img.shields.io/badge/server-Kotlin%20%2F%20Spring%20Boot-6db33f?style=for-the-badge&logo=springboot&logoColor=white)]()
 [![Platform](https://img.shields.io/badge/platforms-Android%20%C2%B7%20Web-8f6bd6?style=for-the-badge&logo=android&logoColor=white)]()
@@ -18,7 +18,11 @@ Designed by one person for personal use: mobile-first chats, character cards, lo
 
 ## Features
 
-- **Chats:** Streaming replies, swipe through alternate answers, edit messages, author notes, and pinned core memories.
+- **Chats:** Streaming replies, swipe through alternate answers, edit messages, author notes, world info and rules per chat, and pinned core memories.
+- **Search:** Find characters and search the text of all chat messages; tap a result to open that chat.
+- **Sharing:** Create a public share link for a character. Other Vespera users can open the link and import a copy.
+- **Templates:** Save reusable prompt notes and rules, then add them to any chat's world info.
+- **Export:** Download all characters, personas, chats, messages, lorebooks and templates as one JSON file.
 - **Characters:** Custom avatars, description, first message, scenario, tags, and lorebook entries with keyword triggers.
 - **Personas:** Multiple roleplay profiles per user, with avatar and description.
 - **Memory:** Rolling story summary plus pinned facts that the character never forgets.
@@ -27,7 +31,7 @@ Designed by one person for personal use: mobile-first chats, character cards, lo
 - **Security:** Spring Security login with an `HttpOnly` cookie, revocable sessions per device, authenticator-app 2FA (TOTP, with QR code in the web app and an "Open in authenticator app" button on Android), and one-time recovery codes.
 - **Connected devices:** See every logged-in device with its name, IP address, and last login. Log out any device from the list.
 - **Chat cleanup:** Chats idle for more than 30 days are deleted permanently, unless the owner has the `premium` flag.
-- **Automatic updates:** The Android app checks `vespera-version.json` at start and offers to download and install a newer APK.
+- **Automatic updates:** The Android app checks `vespera-version.json` at start and offers to download and install a newer APK. Local and GitHub builds use the same signing key (`android/vespera-release.jks`).
 - **Push and check-ins:** FCM push notifications and scheduled character check-ins.
 
 </details>

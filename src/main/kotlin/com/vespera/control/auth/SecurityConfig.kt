@@ -47,6 +47,7 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
 		http.authorizeHttpRequests { auth ->
 			auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 			auth.requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout", "/actuator/health", "/error").permitAll()
+			auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/share/**").permitAll()
 			auth.anyRequest().authenticated()
 		}
 		http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter::class.java)

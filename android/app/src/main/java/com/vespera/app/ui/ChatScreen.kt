@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.vespera.app.ApiClient
 import com.vespera.app.ChatDto
 import com.vespera.app.MessageDto
+import com.vespera.app.PromptTemplateDto
 import com.vespera.app.UpdateChatRequest
 import com.vespera.app.activePath
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +94,8 @@ fun ChatScreen(
     var pendingUser by remember { mutableStateOf<String?>(null) }
     var showNote by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf("") }
+    var worldDraft by remember { mutableStateOf("") }
+    var templates by remember { mutableStateOf<List<PromptTemplateDto>>(emptyList()) }
     var generatingImage by remember { mutableStateOf<String?>(null) }
 
     val busy = pendingUser != null || streaming != null
@@ -225,7 +230,13 @@ fun ChatScreen(
                     actions = {
                         IconButton(onClick = {
                             noteDraft = chat?.authorNote ?: ""
+                            worldDraft = chat?.worldInfo ?: ""
                             showNote = true
+                            scope.launch {
+                                templates = runCatching {
+                                    withContext(Dispatchers.IO) { ApiClient.api().templates() }
+                                }.getOrDefault(emptyList())
+                            }
                         }) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -370,23 +381,56 @@ fun ChatScreen(
         AlertDialog(
             onDismissRequest = { showNote = false },
             shape = MaterialTheme.shapes.large,
-            title = { Text("Author note") },
+            title = { Text("Chat notes") },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        text = "Guides the character for this chat. Leave empty to use the character default.",
+                        text = "Author note guides the tone. Leave empty to use the character default.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = noteDraft,
                         onValueChange = { noteDraft = it },
+                        label = { Text("Author note") },
+                        shape = MaterialTheme.shapes.medium,
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    EmojiSymbolBar(onInsert = { noteDraft += it })
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "World info and rules. Facts and rules the character always remembers in this chat.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = worldDraft,
+                        onValueChange = { worldDraft = it },
+                        label = { Text("World info") },
                         shape = MaterialTheme.shapes.medium,
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    EmojiSymbolBar(onInsert = { noteDraft += it })
+                    EmojiSymbolBar(onInsert = { worldDraft += it })
+                    if (templates.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Templates (tap to add to world info)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        templates.forEach { template ->
+                            val text = template.text ?: ""
+                            if (text.isNotBlank()) {
+                                TextButton(onClick = {
+                                    worldDraft = if (worldDraft.isBlank()) text else worldDraft.trimEnd() + "\n" + text
+                                }) { Text(template.name ?: "Template") }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -395,7 +439,10 @@ fun ChatScreen(
                     scope.launch {
                         try {
                             chat = withContext(Dispatchers.IO) {
-                                ApiClient.api().updateChat(chatId, UpdateChatRequest(authorNote = noteDraft))
+                                ApiClient.api().updateChat(
+                                    chatId,
+                                    UpdateChatRequest(authorNote = noteDraft, worldInfo = worldDraft),
+                                )
                             }
                         } catch (t: Throwable) {
                             error = ApiClient.errorMessage(t)

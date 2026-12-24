@@ -3,6 +3,8 @@ package com.vespera.app.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,11 +24,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vespera.app.ApiClient
 import com.vespera.app.PersonaDto
+import com.vespera.app.PromptTemplateDto
+import com.vespera.app.TemplateRequest
 import com.vespera.app.SessionDto
 import com.vespera.app.TwoFactorCodeRequest
 import com.vespera.app.TwoFactorSetupDto
@@ -90,6 +97,37 @@ fun ProfileScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
+    var templates by remember { mutableStateOf<List<PromptTemplateDto>>(emptyList()) }
+    var showAddTemplate by remember { mutableStateOf(false) }
+    var templateName by remember { mutableStateOf("") }
+    var templateText by remember { mutableStateOf("") }
+    var templateError by remember { mutableStateOf<String?>(null) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val bytes = ApiClient.fetchBytes("api/v1/export")
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: throw RuntimeException("Cannot write the file.")
+                    }
+                    exportStatus = "Export saved."
+                } catch (t: Throwable) {
+                    exportStatus = ApiClient.errorMessage(t)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(reloadKey) {
+        templates = runCatching {
+            withContext(Dispatchers.IO) { ApiClient.api().templates() }
+        }.getOrDefault(emptyList())
+    }
 
     LaunchedEffect(reloadKey) {
         loading = true
@@ -362,6 +400,96 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         ) {
+            Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Prompt templates",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        templateName = ""
+                        templateText = ""
+                        templateError = null
+                        showAddTemplate = true
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add")
+                    }
+                }
+                Text(
+                    text = "Reusable notes and rules. Add one to a chat from the chat note button.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (templates.isEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "No templates yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    templates.forEach { template ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = formatText(template.name ?: "Template"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                val preview = template.text
+                                if (!preview.isNullOrBlank()) {
+                                    Text(
+                                        text = formatText(preview),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                    )
+                                }
+                            }
+                            IconButton(onClick = {
+                                val id = template.id ?: return@IconButton
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { ApiClient.api().deleteTemplate(id) }
+                                        reloadKey++
+                                    } catch (t: Throwable) {
+                                        error = ApiClient.errorMessage(t)
+                                    }
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Delete template",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Two-factor authentication",
@@ -579,6 +707,48 @@ fun ProfileScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
+                    text = "Data",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Download all characters, personas, chats, messages, lorebooks and templates as one JSON file.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        exportStatus = null
+                        exportLauncher.launch("vespera-export.json")
+                    },
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text("Export data (JSON)")
+                }
+                if (exportStatus != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = exportStatus ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
                     text = "Server",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -619,5 +789,63 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(20.dp))
+    }
+
+    if (showAddTemplate) {
+        AlertDialog(
+            onDismissRequest = { showAddTemplate = false },
+            title = { Text("New template") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = templateName,
+                        onValueChange = { templateName = it },
+                        label = { Text("Name") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = templateText,
+                        onValueChange = { templateText = it },
+                        label = { Text("Text") },
+                        minLines = 3,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (templateError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = templateError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (templateName.isBlank() || templateText.isBlank()) {
+                        templateError = "Name and text are required."
+                        return@TextButton
+                    }
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                ApiClient.api().createTemplate(TemplateRequest(templateName.trim(), templateText.trim()))
+                            }
+                            showAddTemplate = false
+                            reloadKey++
+                        } catch (t: Throwable) {
+                            templateError = ApiClient.errorMessage(t)
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddTemplate = false }) { Text("Cancel") }
+            },
+        )
     }
 }

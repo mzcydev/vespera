@@ -23,9 +23,9 @@ val appBranch = detectGitBranch()
 val releaseChannel = (providers.gradleProperty("appChannel").orNull
     ?: System.getenv("RELEASE_CHANNEL"))?.trim()?.takeIf { it.isNotEmpty() } ?: "development"
 val appVersionName = (providers.gradleProperty("appVersionName").orNull
-    ?: System.getenv("APP_VERSION_NAME"))?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
+    ?: System.getenv("APP_VERSION_NAME"))?.trim()?.takeIf { it.isNotEmpty() } ?: "1.1.0"
 val appVersionCode = (providers.gradleProperty("appVersionCode").orNull
-    ?: System.getenv("APP_VERSION_CODE"))?.trim()?.toIntOrNull() ?: 100001
+    ?: System.getenv("APP_VERSION_CODE"))?.trim()?.toIntOrNull() ?: 101001
 
 android {
     namespace = "com.vespera.app"
@@ -41,9 +41,27 @@ android {
         buildConfigField("String", "RELEASE_CHANNEL", "\"$releaseChannel\"")
     }
 
+    // One release key for local builds and GitHub Actions builds.
+    // The file is in the private repository so both sides sign with the same key.
+    val vesperaKeystore = rootProject.file("vespera-release.jks")
+    signingConfigs {
+        create("vespera") {
+            if (vesperaKeystore.exists()) {
+                storeFile = vesperaKeystore
+                storePassword = System.getenv("VESPERA_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
+                keyAlias = System.getenv("VESPERA_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "androiddebugkey"
+                keyPassword = System.getenv("VESPERA_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (vesperaKeystore.exists()) signingConfig = signingConfigs.getByName("vespera")
+        }
         release {
             isMinifyEnabled = false
+            if (vesperaKeystore.exists()) signingConfig = signingConfigs.getByName("vespera")
         }
     }
 

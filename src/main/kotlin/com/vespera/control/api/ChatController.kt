@@ -70,6 +70,7 @@ class ChatController(
 			pinnedMemories = req.pinnedMemories ?: existing.pinnedMemories,
 			samplerOverrides = req.samplerOverrides ?: existing.samplerOverrides,
 			authorNote = req.authorNote ?: existing.authorNote,
+			worldInfo = req.worldInfo ?: existing.worldInfo,
 			authorNoteDepth = req.authorNoteDepth ?: existing.authorNoteDepth,
 			checkInEnabled = req.checkInEnabled ?: existing.checkInEnabled,
 			checkInDelayHours = req.checkInDelayHours ?: existing.checkInDelayHours,

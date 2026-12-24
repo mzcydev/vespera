@@ -82,6 +82,24 @@ interface ApiService {
     @DELETE("api/v1/characters/{id}")
     suspend fun deleteCharacter(@Path("id") id: String)
 
+    @POST("api/v1/characters/{id}/share")
+    suspend fun shareCharacter(@Path("id") id: String): ShareLinkDto
+
+    @POST("api/v1/characters/import")
+    suspend fun importCharacter(@Body req: ImportCharacterRequest): CharacterDto
+
+    @GET("api/v1/search")
+    suspend fun search(@Query("q") q: String): List<SearchResultDto>
+
+    @GET("api/v1/templates")
+    suspend fun templates(): List<PromptTemplateDto>
+
+    @POST("api/v1/templates")
+    suspend fun createTemplate(@Body req: TemplateRequest): PromptTemplateDto
+
+    @DELETE("api/v1/templates/{id}")
+    suspend fun deleteTemplate(@Path("id") id: String)
+
     @GET("api/v1/personas")
     suspend fun personas(): List<PersonaDto>
 

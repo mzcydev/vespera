@@ -37,12 +37,10 @@ fun CharacterAvatar(
     size: Int = 64,
     modifier: Modifier = Modifier,
 ) {
-    val imageUrl = ApiClient.absoluteUrl(character.avatarUrl)
-    if (imageUrl != null) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+    val imagePath = character.avatarUrl
+    if (!imagePath.isNullOrBlank()) {
+        AuthImage(
+            path = imagePath,
             modifier = modifier
                 .size(size.dp)
                 .clip(CircleShape),

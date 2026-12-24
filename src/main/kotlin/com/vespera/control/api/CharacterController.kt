@@ -4,6 +4,7 @@ import com.vespera.control.model.Character
 import com.vespera.control.model.CharacterImage
 import com.vespera.control.repository.CharacterImageRepository
 import com.vespera.control.repository.CharacterRepository
+import com.vespera.control.repository.ShareRepository
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -19,6 +20,7 @@ import java.time.Instant
 class CharacterController(
 	private val characters: CharacterRepository,
 	private val images: CharacterImageRepository,
+	private val shares: ShareRepository,
 	private val mapper: ObjectMapper,
 ) {
 
@@ -96,6 +98,7 @@ class CharacterController(
 		}
 		characters.deleteById(id)
 		images.deleteById(id)
+		shares.deleteByCharacterId(id)
 		return ResponseEntity.noContent().build()
 	}
 

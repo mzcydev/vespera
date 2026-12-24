@@ -18,6 +18,8 @@ data class Chat(
 	val samplerOverrides: Map<String, Double> = emptyMap(),
 	/** Per-chat Author's Note. When blank, the character default is used. */
 	val authorNote: String = "",
+	/** Per-chat world info and rules. Always added to the system prompt. */
+	val worldInfo: String = "",
 	/** How many messages back the Author's Note is placed. */
 	val authorNoteDepth: Int = 2,
 	/** Set when this chat was forked from a message in another chat. */

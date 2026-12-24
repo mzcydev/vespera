@@ -40,7 +40,7 @@ fun MainShell(
             ) {
                 when (currentTab) {
                     Tab.Discovery -> DiscoveryScreen(onOpenCharacter = onOpenCharacter)
-                    Tab.Search -> SearchScreen(onOpenCharacter = onOpenCharacter)
+                    Tab.Search -> SearchScreen(onOpenCharacter = onOpenCharacter, onOpenChat = onOpenChat)
                     Tab.Create -> CreateCharacterScreen(onCreated = onOpenCharacter)
                     Tab.Chats -> AllChatsScreen(onOpenChat = onOpenChat)
                     Tab.Profile -> ProfileScreen(
